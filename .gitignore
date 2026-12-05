@@ -1,0 +1,17 @@
+# Ambiente virtual (só do PC Windows)
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Bags do ROS são grandes; guarde fora do git
+*.bag
+*.bag.active
+
+# Editores / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

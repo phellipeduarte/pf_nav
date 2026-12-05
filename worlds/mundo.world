@@ -1,0 +1,123 @@
+<?xml version="1.0"?>
+<!-- GERADO por tools/world_geometry.py. Não edite à mão: edite o .py e rode de novo. -->
+<sdf version="1.6">
+  <world name="mundo">
+    <include><uri>model://sun</uri></include>
+    <include><uri>model://ground_plane</uri></include>
+    <model name="ambiente">
+      <static>true</static>
+      <link name="ext_sul">
+        <pose>4.000 -2.000 0.500 0 0 0.0000</pose>
+        <collision name="ext_sul_col"><geometry><box><size>12.150 0.150 1.000</size></box></geometry></collision>
+        <visual name="ext_sul_vis"><geometry><box><size>12.150 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="ext_leste">
+        <pose>10.000 1.000 0.500 0 0 1.5708</pose>
+        <collision name="ext_leste_col"><geometry><box><size>6.150 0.150 1.000</size></box></geometry></collision>
+        <visual name="ext_leste_vis"><geometry><box><size>6.150 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="ext_norte_l">
+        <pose>7.000 4.000 0.500 0 0 0.0000</pose>
+        <collision name="ext_norte_l_col"><geometry><box><size>6.150 0.150 1.000</size></box></geometry></collision>
+        <visual name="ext_norte_l_vis"><geometry><box><size>6.150 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="ext_leste_n">
+        <pose>4.000 7.000 0.500 0 0 1.5708</pose>
+        <collision name="ext_leste_n_col"><geometry><box><size>6.150 0.150 1.000</size></box></geometry></collision>
+        <visual name="ext_leste_n_vis"><geometry><box><size>6.150 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="ext_norte">
+        <pose>1.000 10.000 0.500 0 0 0.0000</pose>
+        <collision name="ext_norte_col"><geometry><box><size>6.150 0.150 1.000</size></box></geometry></collision>
+        <visual name="ext_norte_vis"><geometry><box><size>6.150 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="ext_oeste">
+        <pose>-2.000 4.000 0.500 0 0 1.5708</pose>
+        <collision name="ext_oeste_col"><geometry><box><size>12.150 0.150 1.000</size></box></geometry></collision>
+        <visual name="ext_oeste_vis"><geometry><box><size>12.150 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="div_porta_inf">
+        <pose>5.000 -0.500 0.500 0 0 1.5708</pose>
+        <collision name="div_porta_inf_col"><geometry><box><size>3.000 0.150 1.000</size></box></geometry></collision>
+        <visual name="div_porta_inf_vis"><geometry><box><size>3.000 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="div_porta_sup">
+        <pose>5.000 3.100 0.500 0 0 1.5708</pose>
+        <collision name="div_porta_sup_col"><geometry><box><size>1.800 0.150 1.000</size></box></geometry></collision>
+        <visual name="div_porta_sup_vis"><geometry><box><size>1.800 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="corredor">
+        <pose>0.000 7.500 0.500 0 0 1.5708</pose>
+        <collision name="corredor_col"><geometry><box><size>5.000 0.150 1.000</size></box></geometry></collision>
+        <visual name="corredor_vis"><geometry><box><size>5.000 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="sala_norte_sul">
+        <pose>1.250 5.000 0.500 0 0 0.0000</pose>
+        <collision name="sala_norte_sul_col"><geometry><box><size>2.500 0.150 1.000</size></box></geometry></collision>
+        <visual name="sala_norte_sul_vis"><geometry><box><size>2.500 0.150 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="caixa_b1">
+        <pose>2.000 -1.000 0.500 0 0 0.0000</pose>
+        <collision name="caixa_b1_col"><geometry><box><size>0.800 0.800 1.000</size></box></geometry></collision>
+        <visual name="caixa_b1_vis"><geometry><box><size>0.800 0.800 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="caixa_b2">
+        <pose>2.000 8.000 0.500 0 0 0.5236</pose>
+        <collision name="caixa_b2_col"><geometry><box><size>1.200 0.600 1.000</size></box></geometry></collision>
+        <visual name="caixa_b2_vis"><geometry><box><size>1.200 0.600 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="caixa_b3">
+        <pose>8.800 3.200 0.500 0 0 0.0000</pose>
+        <collision name="caixa_b3_col"><geometry><box><size>1.600 0.600 1.000</size></box></geometry></collision>
+        <visual name="caixa_b3_vis"><geometry><box><size>1.600 0.600 1.000</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="pilar_c1">
+        <pose>-1.200 2.500 0.500 0 0 0.0000</pose>
+        <collision name="pilar_c1_col"><geometry><cylinder><radius>0.150</radius><length>1.000</length></cylinder></geometry></collision>
+        <visual name="pilar_c1_vis"><geometry><cylinder><radius>0.150</radius><length>1.000</length></cylinder></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="pilar_c2">
+        <pose>7.000 0.000 0.500 0 0 0.0000</pose>
+        <collision name="pilar_c2_col"><geometry><cylinder><radius>0.150</radius><length>1.000</length></cylinder></geometry></collision>
+        <visual name="pilar_c2_vis"><geometry><cylinder><radius>0.150</radius><length>1.000</length></cylinder></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+      <link name="pilar_c3">
+        <pose>8.500 1.800 0.500 0 0 0.0000</pose>
+        <collision name="pilar_c3_col"><geometry><cylinder><radius>0.150</radius><length>1.000</length></cylinder></geometry></collision>
+        <visual name="pilar_c3_vis"><geometry><cylinder><radius>0.150</radius><length>1.000</length></cylinder></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Grey</name></script></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

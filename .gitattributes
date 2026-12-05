@@ -1,0 +1,9 @@
+# Tudo que é texto vai para o repositório com fim de linha LF (Linux/ROS).
+* text=auto eol=lf
+
+# Binários: não mexer
+*.png binary
+*.jpg binary
+*.pgm binary
+*.bag binary
+*.pdf binary
