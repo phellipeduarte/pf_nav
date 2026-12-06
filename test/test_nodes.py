@@ -259,6 +259,175 @@ def test_pf_main_cria_o_no(ros, monkeypatch):
     assert nomes and 'scan' in fr._state['subscribers']
 
 
+# ========================================================= go_to_point_node ===
+
+def make_ctrl_node(ros, params=None):
+    state = ros.install(params=params or {})
+    node = load_script('go_to_point_node').GoToPointNode()
+    return node, state
+
+
+def pose_stamped(x, y, th):
+    m = fr.PoseStamped(header=fr.Header(frame_id='map'))
+    m.pose.position.x, m.pose.position.y = x, y
+    m.pose.orientation = quat(th)
+    return m
+
+
+def cmds(state):
+    return [(c.linear.x, c.angular.z) for c in state['publishers']['cmd_vel'].sent]
+
+
+def drive(node, state, start, steps=1500, spread=(0.05, 0.05), pose_topic='pf/pose'):
+    """Robô de mentira: obedece o /cmd_vel e devolve a pose a 10 Hz."""
+    subs = state['subscribers']
+    x, y, th = start
+    path = [(x, y)]
+    for _ in range(steps):
+        subs[pose_topic].callback(pose_stamped(x, y, th))
+        if spread is not None:
+            subs['pf/spread'].callback(fr.Vector3(spread[0], spread[1], 0.02))
+        node.step()
+        state['now'] += 0.1                        # o relógio anda 0,1 s por ciclo
+        sent = state['publishers']['cmd_vel'].sent
+        v, w = (sent[-1].linear.x, sent[-1].angular.z) if sent else (0.0, 0.0)
+        x += v * np.cos(th) * 0.1
+        y += v * np.sin(th) * 0.1
+        th = np.arctan2(np.sin(th + w * 0.1), np.cos(th + w * 0.1))
+        path.append((x, y))
+        if node.state == 'CHEGOU':
+            break
+    return np.array(path)
+
+
+def test_ctrl_construtor(ros):
+    node, state = make_ctrl_node(ros, {'route': [[1, 2], [3, 4]]})
+    assert node.state == 'AGUARDANDO' and node.goals == [[1, 2], [3, 4]]
+    assert state['publishers']['cmd_vel'].msg_type is ros.Twist
+    assert state['publishers']['goal_reached'].msg_type is ros.Bool
+    assert set(state['subscribers']) == {'pf/pose', 'goal', 'pf/spread'}
+    assert state['warnings'] == []
+    assert len(state['shutdown_hooks']) == 1
+
+
+def test_ctrl_rota_nao_altera_parametro(ros):
+    node, _ = make_ctrl_node(ros, {'route': [[1, 2]]})
+    node.goals.pop(0)
+    assert node.route == [[1, 2]]
+
+
+def test_ctrl_pose_topic_configuravel(ros):
+    _, state = make_ctrl_node(ros, {'pose_topic': 'ground_truth/pose'})
+    assert 'ground_truth/pose' in state['subscribers']
+
+
+def test_ctrl_callbacks_guardam(ros):
+    node, state = make_ctrl_node(ros)
+    subs = state['subscribers']
+    state['now'] = 3.0
+    subs['pf/pose'].callback(pose_stamped(1.0, 2.0, 0.5))
+    assert np.allclose(node.pose, (1.0, 2.0, 0.5)) and node.pose_time.to_sec() == 3.0
+    subs['pf/spread'].callback(fr.Vector3(0.1, 0.2, 0.3))
+    assert node.spread == (0.1, 0.2)
+    subs['goal'].callback(pose_stamped(4.0, 5.0, 0.0))
+    assert node.goals == [[4.0, 5.0]] and node.state == 'AGUARDANDO'
+
+
+def test_ctrl_sem_goal_ou_sem_pose_fica_parado(ros):
+    node, state = make_ctrl_node(ros)
+    node.step()                                            # sem nada
+    state['subscribers']['pf/pose'].callback(pose_stamped(0, 0, 0))
+    node.step()                                            # pose mas sem goal
+    assert cmds(state) == [(0.0, 0.0), (0.0, 0.0)]
+
+
+def test_ctrl_pose_velha_para_o_robo(ros):
+    node, state = make_ctrl_node(ros, {'route': [[2.0, 0.0]], 'wait_spread': False})
+    state['subscribers']['pf/pose'].callback(pose_stamped(0, 0, 0))
+    node.step()
+    assert cmds(state)[-1][0] > 0                          # andando
+    state['now'] += 0.6                                    # pose parou de chegar
+    node.step()
+    assert cmds(state)[-1] == (0.0, 0.0)                   # parou
+
+
+def test_ctrl_espera_o_filtro_convergir(ros):
+    node, state = make_ctrl_node(ros, {'route': [[2.0, 0.0]]})
+    subs = state['subscribers']
+    subs['pf/pose'].callback(pose_stamped(0, 0, 0))
+    node.step()                                            # sem spread ainda
+    subs['pf/spread'].callback(fr.Vector3(0.4, 0.4, 0.2))
+    node.step()                                            # espalhado demais
+    assert node.state == 'AGUARDANDO' and cmds(state) == [(0.0, 0.0)] * 2
+    subs['pf/spread'].callback(fr.Vector3(0.1, 0.1, 0.05))
+    node.step()                                            # convergiu
+    assert node.state == 'INDO' and cmds(state)[-1][0] > 0
+
+
+def test_ctrl_spread_alto_no_caminho_nao_para(ros):
+    # uma vez INDO, o spread não é mais checado (o problema da linha 96)
+    node, state = make_ctrl_node(ros, {'route': [[3.0, 0.0]]})
+    subs = state['subscribers']
+    subs['pf/pose'].callback(pose_stamped(0, 0, 0))
+    subs['pf/spread'].callback(fr.Vector3(0.05, 0.05, 0.02))
+    node.step()
+    subs['pf/spread'].callback(fr.Vector3(0.5, 0.5, 0.3))
+    node.step()
+    assert node.state == 'INDO' and cmds(state)[-1][0] > 0
+
+
+def test_ctrl_goal_simples_chega_e_avisa(ros):
+    node, state = make_ctrl_node(ros)
+    state['subscribers']['goal'].callback(pose_stamped(2.0, 1.0, 0.0))  # o do roadmap
+    path = drive(node, state, (0.0, 0.0, 0.0))
+    assert node.state == 'CHEGOU'
+    assert np.hypot(path[-1][0] - 2.0, path[-1][1] - 1.0) < 0.10
+    assert [m.data for m in state['publishers']['goal_reached'].sent] == [True]
+    node.step()
+    assert cmds(state)[-1] == (0.0, 0.0)                   # parado depois de chegar
+
+
+def test_ctrl_rota_G2_atravessa_a_porta(ros):
+    rota = [[4.3, 1.6], [5.7, 1.6], [8.5, 0.5]]
+    node, state = make_ctrl_node(ros, {'route': rota})
+    path = drive(node, state, (0.0, 0.0, 0.0))
+    assert node.state == 'CHEGOU' and node.goals == []
+    assert np.hypot(path[-1][0] - 8.5, path[-1][1] - 0.5) < 0.10
+    # cruzou x = 5 dentro do vão da porta (y 1,0..2,2), com folga de 0,25 m
+    k = np.argmax(path[:, 0] >= 5.0)
+    assert 1.25 <= path[k, 1] <= 1.95
+    texto = '\n'.join(m for _, m in state['log'])
+    assert 'AGUARDANDO -> INDO' in texto and 'INDO -> CHEGOU' in texto
+
+
+def test_ctrl_linha_de_base_com_pose_real(ros):
+    node, state = make_ctrl_node(ros, {'pose_topic': 'ground_truth/pose',
+                                       'wait_spread': False, 'route': [[-1.0, 9.0]]})
+    drive(node, state, (0.0, 0.0, 0.0), spread=None, pose_topic='ground_truth/pose')
+    assert node.state == 'CHEGOU'
+
+
+def test_ctrl_goal_novo_substitui_rota(ros):
+    node, state = make_ctrl_node(ros, {'route': [[5, 5], [6, 6]]})
+    state['subscribers']['goal'].callback(pose_stamped(1.0, 0.0, 0.0))
+    assert node.goals == [[1.0, 0.0]]
+
+
+def test_ctrl_shutdown_para_o_robo(ros):
+    node, state = make_ctrl_node(ros)
+    state['shutdown_hooks'][0]()
+    assert cmds(state) == [(0.0, 0.0)]
+
+
+def test_ctrl_main(ros, monkeypatch):
+    ros.install()
+    mod = load_script('go_to_point_node')
+    rodou = []
+    monkeypatch.setattr(mod.GoToPointNode, 'run', lambda self: rodou.append(True))
+    mod.main()
+    assert rodou == [True]
+
+
 def test_pf_construtor_loga_mapa_laser_e_pronto(ros):
     _, state = make_pf_node(ros)
     texto = '\n'.join(m for _, m in state['log'])

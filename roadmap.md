@@ -412,7 +412,7 @@ Marque cada item conforme for fazendo e anote os valores descobertos na tabela d
 - [ ] `rosversion -d` → `noetic`; `gazebo --version` → 11.x
 - [ ] `sudo apt install git ros-noetic-slam-gmapping ros-noetic-map-server ros-noetic-amcl ros-noetic-teleop-twist-keyboard ros-noetic-gazebo-ros-pkgs python3-scipy python3-pytest python3-pandas python3-matplotlib`
 - [ ] `mkdir -p ~/pf_ws/src`
-- [ ] Levar o repositório para a VM: `git clone <url> ~/pf_ws/src/pf_nav` (GitHub privado é o mais simples; a alternativa sem internet é `git bundle create pf_nav.bundle --all` no PC, copiar pela pasta compartilhada do VirtualBox e rodar `git clone pf_nav.bundle ~/pf_ws/src/pf_nav`)
+- [ ] Levar o repositório para a VM: `git clone https://github.com/phellipeduarte/pf_nav.git ~/pf_ws/src/pf_nav`. Depois, para pegar atualizações feitas no PC: `cd ~/pf_ws/src/pf_nav && git pull`. Sem internet na VM, a alternativa é `git bundle create pf_nav.bundle --all` no PC, copiar pela pasta compartilhada do VirtualBox e rodar `git clone pf_nav.bundle ~/pf_ws/src/pf_nav`.
 - [ ] Clonar o pacote do P3DX indicado pelo professor em `~/pf_ws/src/`
 - [ ] `cd ~/pf_ws && catkin_make && source devel/setup.bash`, e pôr `source ~/pf_ws/devel/setup.bash` no `~/.bashrc`
 - [ ] `cd ~/pf_ws/src/pf_nav && python3 -m pytest test/` → os mesmos testes do PC passam

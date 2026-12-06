@@ -1,0 +1,28 @@
+# Parâmetros do go_to_point_node.
+# Carregado pelo launch DENTRO da tag <node>: rospy.get_param('~k_rho') etc.
+
+# --- lei de controle (GoToPointController) ---
+k_rho: 0.5          # 1/s     velocidade por metro de distância
+k_alpha: 1.5        # 1/s     giro por radiano de erro de direção
+v_max: 0.4          # m/s
+w_max: 1.0          # rad/s
+tol: 0.10           # m       distância para considerar que chegou
+
+# --- laço ---
+rate: 10.0          # Hz
+
+# --- de onde vem a pose ---
+pose_topic: pf/pose     # trocar para ground_truth/pose na linha de base (Fase 4.4 / experimento 2)
+pose_timeout: 0.5       # s   pose mais velha que isso -> robô para
+
+# --- confiança no filtro ---
+wait_spread: true       # só sai de AGUARDANDO quando o filtro estiver confiável
+max_spread: 0.15        # m   sigma_x e sigma_y abaixo disso = confiável
+                        # (com pose_topic = ground_truth/pose, usar wait_spread: false)
+
+# --- rota (opcional) ---
+# Lista de pontos [x, y] percorridos em ordem logo ao iniciar. Vazia = espera /goal.
+# O go-to-point anda em linha reta: G2 e G4 precisam de waypoints (roadmap, Apêndice A).
+route: []
+# route: [[4.3, 1.6], [5.7, 1.6], [8.5, 0.5]]     # G2 (atravessa a porta)
+# route: [[3.3, 4.5], [3.3, 5.6], [3.3, 8.8]]     # G4 (sala norte)
