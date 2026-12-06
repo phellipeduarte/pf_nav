@@ -1,0 +1,28 @@
+# Parâmetros do particle_filter_node.
+# Carregado pelo launch DENTRO da tag <node>, então cada linha vira
+# um parâmetro privado do nó: rospy.get_param('~n_particles') etc.
+
+# --- filtro ---
+n_particles: 500
+seed: 0                         # mesma seed = mesmo experimento
+
+# --- modelo de movimento (odometria) ---
+alphas: [0.05, 0.05, 0.05, 0.05]    # a1 giro->giro, a2 andar->giro, a3 andar->andar, a4 giro->andar
+
+# --- modelo de sensor (likelihood field) ---
+sigma_hit: 0.1                  # m
+z_hit: 0.9
+z_rand: 0.1
+n_beams: 30                     # feixes usados por scan
+
+# --- quando corrigir ---
+update_min_d: 0.05              # m andados desde a última correção
+update_min_a: 0.1               # rad girados desde a última correção
+
+# --- inicialização ---
+init_pose: [0.0, 0.0, 0.0]      # x, y, theta (o robô nasce na origem)
+init_std: [0.2, 0.2, 0.1]       # sigma_x, sigma_y, sigma_theta
+
+# --- frames ---
+base_frame: base_link           # conferir na VM (tabela do Apêndice B)
+map_frame: map

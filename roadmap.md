@@ -369,6 +369,12 @@ O desenvolvimento acontece no PC pessoal (Windows, venv Python 3.8 com as mesmas
 
 **Bit executável dos nós:** depois de criar cada script em `scripts/`, rode uma vez `git add <arquivo>` e `git update-index --chmod=+x <arquivo>`. Para conferir, `git ls-files -s scripts/` deve mostrar `100755`.
 
+### Mudança em relação ao Passo 2.7: predict só no cb_scan
+
+O roadmap manda o `cb_odom` chamar `predict` a cada mensagem. Mudamos: o `cb_odom` só guarda a odometria mais recente, e o `cb_scan`, quando o robô andou ≥ `update_min_d` ou girou ≥ `update_min_a` desde a última correção, chama `predict` **uma vez** com o movimento acumulado, e em seguida `update` e `resample_if_needed`.
+
+Motivo: o ruído do modelo de odometria é proporcional ao passo, e ruídos independentes somam pela raiz. Com `/odom` a ~50 Hz, 1 m andado em 125 passos de 8 mm espalharia a nuvem ~11× menos do que 1 passo de 1 m com os mesmos α. O filtro ficaria confiante demais, e o α ajustado dependeria da frequência do `/odom`. É assim que o AMCL do ROS faz. Efeito colateral aceito: entre correções (< 5 cm), a nuvem fica parada.
+
 ### Observações para o ajuste (Fase 3)
 
 - **Ré no teleop espalha a nuvem.** O modelo de odometria representa a ré como "gira 180°, anda, gira 180°". Como o ruído é proporcional ao giro, trechos de ré no bag espalham muito mais a nuvem. Evite ré ao gravar a volta padrão, ou trate o caso no `odometry_delta` se precisar.
