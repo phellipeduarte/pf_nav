@@ -437,6 +437,29 @@ Marque cada item conforme for fazendo e anote os valores descobertos na tabela d
 - [ ] No `mapping.launch`, passar ao `slam_gmapping` os parâmetros `xmin: -3, ymin: -3, xmax: 11, ymax: 11, delta: 0.05`. O padrão do gmapping é ±100 m (4000 × 4000 células = 16 milhões), o que deixa o campo de distâncias do `OccupancyMap` lento e pesado na VM. Com os limites acima, o mapa fica com ~280 × 280 células.
 - [ ] Depois do `map_saver`, conferir em `maps/mundo.yaml`: `resolution: 0.05` e o terceiro valor de `origin` (o yaw) igual a 0. O `OccupancyMap` supõe origem sem rotação.
 
+**Ajustar nos launches antes de rodar** (com os valores da tabela abaixo)
+
+- [ ] `launch/sim.launch`: `robot_model` (o xacro/urdf do pacote do P3DX; o padrão `p3dx_description` é um palpite) e `robot_name`
+- [ ] Se os tópicos não forem `odom`, `scan` e `cmd_vel`: passe `odom_topic:=...`, `scan_topic:=...`, `cmd_vel_topic:=...` na linha do `roslaunch`, ou troque o `default` desses `arg` nos launches
+- [ ] Se o frame da base não for `base_link`: `base_frame` no `config/pf.yaml` e o `arg base_frame` do `mapping.launch` e do `amcl.launch`
+- [ ] `robot_name` (nome no `/gazebo/model_states`) no `amcl.launch` e no `full.launch`
+- [ ] Montar no RViz os displays (Map `/map`, LaserScan, PoseArray `/pf/particles`, Pose `/pf/pose`, RobotModel), Fixed Frame `map`, e salvar em `rviz/pf.rviz`. Até lá, o RViz abre vazio
+
+**Como rodar cada fase**
+
+| Fase | Comando |
+| --- | --- |
+| 0 | `roslaunch pf_nav sim.launch`, e em outro terminal `rosrun teleop_twist_keyboard teleop_twist_keyboard.py` |
+| 1 | `roslaunch pf_nav mapping.launch` + teleop; ao terminar: `rosrun map_server map_saver -f $(rospack find pf_nav)/maps/mundo` |
+| 2 | `roslaunch pf_nav localization.launch` + teleop (a nuvem deve encolher e acompanhar o robô) |
+| 3: gravar a volta | com a Fase 0 rodando: `rosbag record /odom /scan /tf /tf_static /gazebo/model_states -O volta1.bag` (sem ré, ver Apêndice A) |
+| 3: filtro sobre o bag | `roslaunch pf_nav localization.launch sim:=false` e depois `rosbag play --clock volta1.bag` |
+| 3: filtro × AMCL (exp. 1) | `roslaunch pf_nav amcl.launch csv_path:=$(rospack find pf_nav)/results/exp1_s0.csv` e depois `rosbag play --clock volta1.bag`. Repita trocando `seed` no `pf.yaml` |
+| 4 | `roslaunch pf_nav full.launch` e mandar o goal (comando no topo do `full.launch`) ou usar `route` no `controller.yaml` |
+| 4: linha de base (exp. 2) | `roslaunch pf_nav full.launch pose_topic:=ground_truth/pose wait_spread:=false` |
+
+Sempre rode `catkin_make` e `source devel/setup.bash` depois de um `git pull` que traga arquivos novos em `scripts/` ou mudanças no `CMakeLists.txt`.
+
 **Valores descobertos na VM** (preencher e trazer de volta para o PC: eles configuram o mini-simulador e os YAMLs)
 
 | Item | Valor |

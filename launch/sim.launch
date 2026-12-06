@@ -1,0 +1,31 @@
+<launch>
+  <!-- Fase 0: Gazebo + mundo em L + P3DX na origem.
+       Uso:  roslaunch pf_nav sim.launch
+             roslaunch pf_nav sim.launch gui:=false        (sem a janela do Gazebo, mais leve na VM)
+
+       AJUSTAR NA VM (Apêndice B): robot_model e robot_name, conforme o pacote do P3DX. -->
+
+  <arg name="gui" default="true"/>
+  <arg name="world" default="$(find pf_nav)/worlds/mundo.world"/>
+
+  <!-- URDF/xacro do P3DX: TROCAR pelo arquivo do pacote indicado pelo professor -->
+  <arg name="robot_model" default="$(find p3dx_description)/urdf/pioneer3dx.xacro"/>
+  <!-- nome do modelo no Gazebo: precisa bater com robot_name do evaluator -->
+  <arg name="robot_name" default="p3dx"/>
+
+  <!-- Gazebo com o mundo; use_sim_time = true para todos os nós usarem o relógio da simulação -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name" value="$(arg world)"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui" value="$(arg gui)"/>
+    <arg name="paused" value="false"/>
+  </include>
+
+  <!-- descrição do robô + TF base_link -> laser (e demais partes) -->
+  <param name="robot_description" command="$(find xacro)/xacro $(arg robot_model)"/>
+  <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher"/>
+
+  <!-- coloca o P3DX em (0, 0, 0): assim o frame map do gmapping coincide com o mundo -->
+  <node pkg="gazebo_ros" type="spawn_model" name="spawn_p3dx" output="screen"
+        args="-urdf -param robot_description -model $(arg robot_name) -x 0 -y 0 -z 0 -Y 0"/>
+</launch>

@@ -1,0 +1,41 @@
+<launch>
+  <!-- Fases 2 e 3: mapa conhecido + SEU filtro de partículas.
+       Com o Gazebo:   roslaunch pf_nav localization.launch
+       Sobre um bag:   roslaunch pf_nav localization.launch sim:=false
+                       rosbag play volta1.bag com a opcao clock (Apendice B)          (outro terminal)
+
+       Os remaps abaixo trocam os nomes dos tópicos sem mexer no código:
+       ajuste os padrões com os nomes reais do P3DX (Apêndice B). -->
+
+  <arg name="sim" default="true"/>               <!-- false = dados vêm de um bag -->
+  <arg name="gui" default="true"/>
+  <arg name="rviz" default="true"/>
+  <arg name="static_map_odom" default="true"/>   <!-- false quando o AMCL publica map->odom -->
+  <arg name="map_file" default="$(find pf_nav)/maps/mundo.yaml"/>
+  <arg name="odom_topic" default="odom"/>
+  <arg name="scan_topic" default="scan"/>
+
+  <include if="$(arg sim)" file="$(find pf_nav)/launch/sim.launch">
+    <arg name="gui" value="$(arg gui)"/>
+  </include>
+  <!-- sem o Gazebo, o relógio vem do bag (rosbag play com a opcao clock) -->
+  <param unless="$(arg sim)" name="/use_sim_time" value="true"/>
+
+  <!-- o mapa salvo na Fase 1 -> tópico /map -->
+  <node pkg="map_server" type="map_server" name="map_server" args="$(arg map_file)"/>
+
+  <!-- map -> odom identidade: só para o RViz desenhar tudo junto (o filtro não usa TF) -->
+  <node if="$(arg static_map_odom)" pkg="tf" type="static_transform_publisher"
+        name="map_to_odom" args="0 0 0 0 0 0 map odom 100"/>
+
+  <!-- o seu filtro; parâmetros privados vêm do pf.yaml -->
+  <node pkg="pf_nav" type="particle_filter_node.py" name="particle_filter" output="screen">
+    <rosparam file="$(find pf_nav)/config/pf.yaml" command="load"/>
+    <remap from="odom" to="$(arg odom_topic)"/>
+    <remap from="scan" to="$(arg scan_topic)"/>
+  </node>
+
+  <!-- displays: Map, LaserScan, PoseArray /pf/particles, Pose /pf/pose.
+       O pf.rviz é criado na VM: monte no RViz e salve em rviz/pf.rviz -->
+  <node if="$(arg rviz)" pkg="rviz" type="rviz" name="rviz" args="-d $(find pf_nav)/rviz/pf.rviz"/>
+</launch>

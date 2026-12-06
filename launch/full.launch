@@ -1,0 +1,43 @@
+<launch>
+  <!-- Fase 4: tudo junto. Gazebo + mapa + filtro + controlador + avaliador.
+       roslaunch pf_nav full.launch
+       roslaunch pf_nav full.launch csv_path:=$(rospack find pf_nav)/results/exp2_pf_G1.csv
+
+       Mandar um goal:
+         rostopic pub -1 /goal geometry_msgs/PoseStamped \
+           '{header: {frame_id: map}, pose: {position: {x: 2.0, y: 1.0}, orientation: {w: 1.0}}}'
+       ou usar a rota do config/controller.yaml (route).
+
+       Linha de base do experimento 2 (controlador com a pose REAL):
+         roslaunch pf_nav full.launch pose_topic:=ground_truth/pose wait_spread:=false -->
+
+  <arg name="gui" default="true"/>
+  <arg name="rviz" default="true"/>
+  <arg name="odom_topic" default="odom"/>
+  <arg name="scan_topic" default="scan"/>
+  <arg name="cmd_vel_topic" default="cmd_vel"/>
+  <arg name="robot_name" default="p3dx"/>
+  <arg name="csv_path" default=""/>
+  <arg name="pose_topic" default="pf/pose"/>
+  <arg name="wait_spread" default="true"/>
+
+  <include file="$(find pf_nav)/launch/localization.launch">
+    <arg name="gui" value="$(arg gui)"/>
+    <arg name="rviz" value="$(arg rviz)"/>
+    <arg name="odom_topic" value="$(arg odom_topic)"/>
+    <arg name="scan_topic" value="$(arg scan_topic)"/>
+  </include>
+
+  <!-- o controlador; pose_topic e wait_spread do launch sobrescrevem o YAML -->
+  <node pkg="pf_nav" type="go_to_point_node.py" name="go_to_point" output="screen">
+    <rosparam file="$(find pf_nav)/config/controller.yaml" command="load"/>
+    <param name="pose_topic" value="$(arg pose_topic)"/>
+    <param name="wait_spread" value="$(arg wait_spread)"/>
+    <remap from="cmd_vel" to="$(arg cmd_vel_topic)"/>
+  </node>
+
+  <node pkg="pf_nav" type="evaluator_node.py" name="evaluator" output="screen">
+    <param name="robot_name" value="$(arg robot_name)"/>
+    <param name="csv_path" value="$(arg csv_path)"/>
+  </node>
+</launch>
