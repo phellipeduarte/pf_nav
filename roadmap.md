@@ -137,7 +137,7 @@ Meta: um workspace novo com o pacote `pf_nav` na estrutura acima e um `sim.launc
    - `cd ~/pf_ws && catkin_make && source devel/setup.bash` (ponha o `source` no `~/.bashrc`).
    - `git init` na pasta do pacote.
 4. Traga o modelo do P3DX:
-   - Use o modelo indicado pelo professor (um pacote de descrição URDF/xacro do P3DX clonado para `~/pf_ws/src`).
+   - **Decidido no PC:** o modelo é o `urdf/p3dx.urdf` deste pacote (ver Apêndice A). Não há pacote externo para clonar.
    - Verifique se ele tem plugin de LiDAR (`libgazebo_ros_laser.so` ou similar) e plugin de acionamento diferencial (`libgazebo_ros_diff_drive.so`). Sem LiDAR, adicione um no URDF; o filtro depende dele.
 5. Monte o mundo (`worlds/mundo.world`): uma sala ou corredor em L com 3–5 obstáculos colocados de forma assimétrica. Corredor reto e sala quadrada vazia confundem o filtro, porque vários lugares parecem iguais ao LiDAR. Dá para montar no editor do Gazebo (Edit → Building Editor) e salvar.
 6. Escreva `launch/sim.launch`: `use_sim_time` = true, `gazebo_ros/empty_world.launch` com `world_name` apontando para o seu mundo, `robot_state_publisher` e `spawn_model` com o P3DX em (0, 0, 0).
@@ -380,6 +380,21 @@ Motivo: o ruído do modelo de odometria é proporcional ao passo, e ruídos inde
 - **Ré no teleop espalha a nuvem.** O modelo de odometria representa a ré como "gira 180°, anda, gira 180°". Como o ruído é proporcional ao giro, trechos de ré no bag espalham muito mais a nuvem. Evite ré ao gravar a volta padrão, ou trate o caso no `odometry_delta` se precisar.
 - **Empobrecimento.** No ciclo simulado dos testes (laser perfeito, σ = 0,1), houve um caso de nuvem com 1 mm de espalhamento e 6 cm de erro: confiante demais. Se acontecer com dados reais, aumente o `sigma_hit` ou implemente o item 3 do Passo 2.5 (injetar alguns % de partículas com `sample_free` depois da reamostragem). Isso não foi implementado de propósito.
 
+### O robô (`urdf/p3dx.urdf`)
+
+O roadmap supunha um modelo do P3DX fornecido pelo professor, o que não aconteceu. Escrevemos um URDF próprio, simplificado, com as dimensões do P3DX real:
+
+| Item | Valor |
+| --- | --- |
+| Rodas | Ø 195 mm, separação 0,33 m, mais a roda louca atrás |
+| Corpo | 0,42 × 0,26 × 0,18 m, ~9 kg no total |
+| Frames | `base_footprint` (chão) → `base_link` (eixo) → `laser` (0,13 m à frente, ~0,27 m do chão) |
+| Laser | 270° (−135° a +135°), 541 feixes, 0,1 a 8 m, ruído gaussiano de 1 cm, 10 Hz, tipo `ray` (CPU, não precisa de GPU na VM) |
+| Acionamento | plugin `diff_drive`: `/cmd_vel` → rodas; publica `/odom` a 50 Hz e o TF `odom → base_footprint` |
+| Odometria | `odometrySource: encoder`, integrando as rodas, então **acumula erro**. O padrão do plugin (`world`) copiaria a pose perfeita do Gazebo, e aí o filtro não teria o que corrigir |
+
+Com isso, os nomes padrão de todos os launches e nós (`odom`, `scan`, `cmd_vel`, `base_link`, `laser`, `p3dx`) já são os certos. O teste `test/test_urdf.py` garante que continuem batendo.
+
 ### O mundo (`worlds/mundo.world`)
 
 L de 12 × 12 m, robô nascendo em (0, 0, 0) virado para +x. Não edite o `.world` à mão: altere `tools/world_geometry.py` e rode `python tools/world_geometry.py`.
@@ -413,7 +428,6 @@ Marque cada item conforme for fazendo e anote os valores descobertos na tabela d
 - [ ] `sudo apt install git ros-noetic-slam-gmapping ros-noetic-map-server ros-noetic-amcl ros-noetic-teleop-twist-keyboard ros-noetic-gazebo-ros-pkgs python3-scipy python3-pytest python3-pandas python3-matplotlib`
 - [ ] `mkdir -p ~/pf_ws/src`
 - [ ] Levar o repositório para a VM: `git clone https://github.com/phellipeduarte/pf_nav.git ~/pf_ws/src/pf_nav`. Depois, para pegar atualizações feitas no PC: `cd ~/pf_ws/src/pf_nav && git pull`. Sem internet na VM, a alternativa é `git bundle create pf_nav.bundle --all` no PC, copiar pela pasta compartilhada do VirtualBox e rodar `git clone pf_nav.bundle ~/pf_ws/src/pf_nav`.
-- [ ] Clonar o pacote do P3DX indicado pelo professor em `~/pf_ws/src/`
 - [ ] `cd ~/pf_ws && catkin_make && source devel/setup.bash`, e pôr `source ~/pf_ws/devel/setup.bash` no `~/.bashrc`
 - [ ] `cd ~/pf_ws/src/pf_nav && python3 -m pytest test/` → os mesmos testes do PC passam
 
@@ -424,8 +438,7 @@ Marque cada item conforme for fazendo e anote os valores descobertos na tabela d
 
 **Fase 0 — simulação**
 
-- [ ] O URDF do P3DX tem plugin de LiDAR (`libgazebo_ros_laser.so` ou similar) e de diff drive (`libgazebo_ros_diff_drive.so`)
-- [ ] Ajustar em `launch/sim.launch` o nome do pacote/arquivo do P3DX
+- [ ] O robô aparece no Gazebo apoiado nas rodas e na roda louca (não afunda nem tomba); `rostopic list` mostra `/odom`, `/scan` e `/cmd_vel`
 - [ ] `roslaunch pf_nav sim.launch`: o mundo em L abre e o robô aparece em (0, 0) virado para +x, sem encostar em nada
 - [ ] Preencher a tabela abaixo (`rostopic list`, `rostopic echo -n1 /scan`, `rosrun tf view_frames`)
 - [ ] Ajustar os `remap` dos launches com os nomes reais
@@ -439,7 +452,6 @@ Marque cada item conforme for fazendo e anote os valores descobertos na tabela d
 
 **Ajustar nos launches antes de rodar** (com os valores da tabela abaixo)
 
-- [ ] `launch/sim.launch`: `robot_model` (o xacro/urdf do pacote do P3DX; o padrão `p3dx_description` é um palpite) e `robot_name`
 - [ ] Se os tópicos não forem `odom`, `scan` e `cmd_vel`: passe `odom_topic:=...`, `scan_topic:=...`, `cmd_vel_topic:=...` na linha do `roslaunch`, ou troque o `default` desses `arg` nos launches
 - [ ] Se o frame da base não for `base_link`: `base_frame` no `config/pf.yaml` e o `arg base_frame` do `mapping.launch` e do `amcl.launch`
 - [ ] `robot_name` (nome no `/gazebo/model_states`) no `amcl.launch` e no `full.launch`
@@ -465,7 +477,6 @@ Sempre rode `catkin_make` e `source devel/setup.bash` depois de um `git pull` qu
 
 | Item | Valor |
 | --- | --- |
-| Pacote / arquivo do P3DX | |
 | Tópico de odometria | |
 | Tópico do scan | |
 | Tópico de cmd\_vel | |

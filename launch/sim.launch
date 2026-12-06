@@ -3,13 +3,14 @@
        Uso:  roslaunch pf_nav sim.launch
              roslaunch pf_nav sim.launch gui:=false        (sem a janela do Gazebo, mais leve na VM)
 
-       AJUSTAR NA VM (Apêndice B): robot_model e robot_name, conforme o pacote do P3DX. -->
+       O robô é o urdf/p3dx.urdf deste pacote: tópicos /cmd_vel, /odom, /scan e frames
+       base_footprint, base_link, laser, que são os nomes padrão de todos os launches. -->
 
   <arg name="gui" default="true"/>
   <arg name="world" default="$(find pf_nav)/worlds/mundo.world"/>
 
-  <!-- URDF/xacro do P3DX: TROCAR pelo arquivo do pacote indicado pelo professor -->
-  <arg name="robot_model" default="$(find p3dx_description)/urdf/pioneer3dx.xacro"/>
+  <!-- modelo do robô (URDF próprio, sem pacote externo) -->
+  <arg name="robot_model" default="$(find pf_nav)/urdf/p3dx.urdf"/>
   <!-- nome do modelo no Gazebo: precisa bater com robot_name do evaluator -->
   <arg name="robot_name" default="p3dx"/>
 
