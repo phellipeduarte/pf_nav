@@ -457,6 +457,7 @@ Marque cada item conforme for fazendo e anote os valores descobertos na tabela d
 | 3: filtro × AMCL (exp. 1) | `roslaunch pf_nav amcl.launch csv_path:=$(rospack find pf_nav)/results/exp1_s0.csv` e depois `rosbag play --clock volta1.bag`. Repita trocando `seed` no `pf.yaml` |
 | 4 | `roslaunch pf_nav full.launch` e mandar o goal (comando no topo do `full.launch`) ou usar `route` no `controller.yaml` |
 | 4: linha de base (exp. 2) | `roslaunch pf_nav full.launch pose_topic:=ground_truth/pose wait_spread:=false` |
+| 5: análise (roda no PC ou na VM, sem ROS) | `python3 scripts/analyze_results.py results/exp1_*.csv --map maps/mundo.yaml --out results/figuras` (no exp. 2, acrescente `--goal X Y`). Nomeie as repetições com `_s<seed>` no fim (ex.: `exp4_N100_s0.csv`) para o script agrupar e calcular média ± desvio |
 
 Sempre rode `catkin_make` e `source devel/setup.bash` depois de um `git pull` que traga arquivos novos em `scripts/` ou mudanças no `CMakeLists.txt`.
 
