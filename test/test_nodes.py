@@ -428,6 +428,116 @@ def test_ctrl_main(ros, monkeypatch):
     assert rodou == [True]
 
 
+# =========================================================== evaluator_node ===
+
+def make_eval_node(ros, tmp_path, params=None):
+    p = {'csv_path': str(tmp_path / 'saida' / 'run.csv')}
+    p.update(params or {})
+    state = ros.install(params=p)
+    node = load_script('evaluator_node').EvaluatorNode()
+    return node, state
+
+
+def model_states(poses, names=('ground_plane', 'ambiente', 'p3dx')):
+    m = fr.ModelStates(name=list(names))
+    for x, y, th in poses:
+        p = fr.Pose()
+        p.position.x, p.position.y = x, y
+        p.orientation = quat(th)
+        m.pose.append(p)
+    return m
+
+
+def read_csv(node):
+    node.close()
+    import csv
+    with open(node.csv_path) as f:
+        return list(csv.DictReader(f))
+
+
+def test_eval_cria_csv_com_cabecalho(ros, tmp_path):
+    node, state = make_eval_node(ros, tmp_path)
+    assert read_csv(node) == []
+    with open(node.csv_path) as f:
+        assert f.readline().strip() == 't,fonte,x,y,th,x_real,y_real,th_real'
+    assert set(state['subscribers']) == {'gazebo/model_states', 'pf/pose', 'amcl_pose', 'goal_reached'}
+    assert state['warnings'] == []
+
+
+def test_eval_nome_automatico(ros, tmp_path, monkeypatch):
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+    node, _ = make_eval_node(ros, tmp_path, {'csv_path': ''})
+    assert os.path.basename(node.csv_path).startswith('run_')
+    pasta = os.path.dirname(node.csv_path)
+    assert os.path.basename(pasta) == 'pf_nav_results'
+    assert os.path.samefile(os.path.dirname(pasta), str(tmp_path))
+    node.close()
+
+
+def test_eval_truth_acha_o_robo_pelo_nome(ros, tmp_path):
+    node, _ = make_eval_node(ros, tmp_path)
+    node.cb_truth(model_states([(0, 0, 0), (0, 0, 0), (1.5, -0.5, 0.7)]))
+    assert np.allclose(node.truth, (1.5, -0.5, 0.7))
+    assert node.robot_index == 2
+
+
+def test_eval_truth_robo_com_outro_nome_avisa(ros, tmp_path):
+    node, state = make_eval_node(ros, tmp_path, {'robot_name': 'pioneer3dx'})
+    node.cb_truth(model_states([(0, 0, 0)] * 3))
+    assert node.truth is None
+    avisos = [m for lvl, m in state['log'] if lvl == 'warn']
+    assert avisos and 'p3dx' in avisos[0]      # mostra os nomes que existem
+    node.close()
+
+
+def test_eval_ground_truth_limitado_a_20hz(ros, tmp_path):
+    node, state = make_eval_node(ros, tmp_path)
+    for k in range(1000):                          # 1 s de model_states a 1000 Hz
+        state['now'] = 100.0 + k * 0.001
+        node.cb_truth(model_states([(0, 0, 0), (0, 0, 0), (k * 0.001, 0, 0)]))
+    sent = state['publishers']['ground_truth/pose'].sent
+    assert 18 <= len(sent) <= 21
+    assert sent[-1].header.frame_id == 'map'
+    assert sent[-1].pose.position.x > 0.9
+    node.close()
+
+
+def test_eval_grava_pf_amcl_e_chegada(ros, tmp_path):
+    node, state = make_eval_node(ros, tmp_path)
+    node.cb_pf(pose_stamped(9, 9, 0))              # sem pose real ainda: ignorado
+    node.cb_truth(model_states([(0, 0, 0), (0, 0, 0), (1.0, 2.0, 0.3)]))
+    m = pose_stamped(1.05, 1.98, 0.31)
+    m.header.stamp = fr.Time(12.5)
+    node.cb_pf(m)
+    a = fr.PoseWithCovarianceStamped()
+    a.header.stamp = fr.Time(12.6)
+    a.pose.pose.position.x, a.pose.pose.position.y = 0.9, 2.1
+    a.pose.pose.orientation = quat(0.25)
+    node.cb_amcl(a)
+    node.cb_reached(fr.Bool(False))                # False não grava
+    node.cb_reached(fr.Bool(True))
+    rows = read_csv(node)
+    assert [r['fonte'] for r in rows] == ['pf', 'amcl', 'chegou']
+    pf, amcl, chegou = rows
+    assert float(pf['t']) == 12.5
+    assert np.allclose([float(pf[k]) for k in ('x', 'y', 'th')], (1.05, 1.98, 0.31))
+    assert np.allclose([float(amcl[k]) for k in ('x', 'y', 'th')], (0.9, 2.1, 0.25))
+    assert np.allclose([float(pf[k]) for k in ('x_real', 'y_real', 'th_real')], (1.0, 2.0, 0.3))
+    assert chegou['x'] == '' and float(chegou['x_real']) == 1.0
+
+
+def test_eval_shutdown_fecha_o_arquivo(ros, tmp_path):
+    node, state = make_eval_node(ros, tmp_path)
+    node.cb_truth(model_states([(0, 0, 0), (0, 0, 0), (1.0, 2.0, 0.3)]))
+    node.cb_pf(pose_stamped(1, 2, 0.3))
+    state['shutdown_hooks'][0]()
+    state['shutdown_hooks'][0]()                   # 2x não quebra
+    assert node.csv_file.closed
+    with open(node.csv_path) as f:
+        assert len(f.readlines()) == 2             # cabeçalho + 1 linha, nada perdido
+
+
 def test_pf_construtor_loga_mapa_laser_e_pronto(ros):
     _, state = make_pf_node(ros)
     texto = '\n'.join(m for _, m in state['log'])

@@ -199,6 +199,7 @@ def install(params=None, messages=None, tf=None):
     rospy.Time, rospy.Duration, rospy.ROSException = Time, Duration, ROSException
     rospy.loginfo, rospy.logwarn, rospy.logerr = _log('info'), _log('warn'), _log('error')
     rospy.loginfo_throttle = lambda period, fmt, *a: _log('info')(fmt, *a)
+    rospy.logwarn_throttle = lambda period, fmt, *a: _log('warn')(fmt, *a)
     rospy.on_shutdown = lambda h: _state['shutdown_hooks'].append(h)
     rospy.is_shutdown = lambda: False
     rospy.spin = lambda: None
