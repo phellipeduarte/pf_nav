@@ -421,6 +421,11 @@ Marque cada item conforme for fazendo e anote os valores descobertos na tabela d
 - [ ] Teleop: `rosrun teleop_twist_keyboard teleop_twist_keyboard.py`; atravessar a porta e entrar no corredor
 - [ ] `rostopic hz` do scan e da odometria estáveis; no RViz, o scan encosta nas paredes
 
+**Fase 1 — mapa**
+
+- [ ] No `mapping.launch`, passar ao `slam_gmapping` os parâmetros `xmin: -3, ymin: -3, xmax: 11, ymax: 11, delta: 0.05`. O padrão do gmapping é ±100 m (4000 × 4000 células = 16 milhões), o que deixa o campo de distâncias do `OccupancyMap` lento e pesado na VM. Com os limites acima, o mapa fica com ~280 × 280 células.
+- [ ] Depois do `map_saver`, conferir em `maps/mundo.yaml`: `resolution: 0.05` e o terceiro valor de `origin` (o yaw) igual a 0. O `OccupancyMap` supõe origem sem rotação.
+
 **Valores descobertos na VM** (preencher e trazer de volta para o PC: eles configuram o mini-simulador e os YAMLs)
 
 | Item | Valor |
