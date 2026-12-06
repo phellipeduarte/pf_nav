@@ -369,6 +369,11 @@ O desenvolvimento acontece no PC pessoal (Windows, venv Python 3.8 com as mesmas
 
 **Bit executável dos nós:** depois de criar cada script em `scripts/`, rode uma vez `git add <arquivo>` e `git update-index --chmod=+x <arquivo>`. Para conferir, `git ls-files -s scripts/` deve mostrar `100755`.
 
+### Observações para o ajuste (Fase 3)
+
+- **Ré no teleop espalha a nuvem.** O modelo de odometria representa a ré como "gira 180°, anda, gira 180°". Como o ruído é proporcional ao giro, trechos de ré no bag espalham muito mais a nuvem. Evite ré ao gravar a volta padrão, ou trate o caso no `odometry_delta` se precisar.
+- **Empobrecimento.** No ciclo simulado dos testes (laser perfeito, σ = 0,1), houve um caso de nuvem com 1 mm de espalhamento e 6 cm de erro: confiante demais. Se acontecer com dados reais, aumente o `sigma_hit` ou implemente o item 3 do Passo 2.5 (injetar alguns % de partículas com `sample_free` depois da reamostragem). Isso não foi implementado de propósito.
+
 ### O mundo (`worlds/mundo.world`)
 
 L de 12 × 12 m, robô nascendo em (0, 0, 0) virado para +x. Não edite o `.world` à mão: altere `tools/world_geometry.py` e rode `python tools/world_geometry.py`.

@@ -2,30 +2,15 @@
 
 Mapa de teste: sala de 4 x 3 m (células de 0,05 m, origem em (0, 0)) com
 paredes nas bordas e uma caixa assimétrica, para que a pose seja única.
-Um ray-caster simples gera o scan "verdadeiro" a partir de uma pose.
+A sala e o ray-caster ficam em sim_helpers.py.
 """
-from types import SimpleNamespace as NS
-
 import numpy as np
 import pytest
 
-from pf_nav.map_utils import OccupancyMap
 from pf_nav.sensor_model import LikelihoodFieldModel
+from sim_helpers import MAX_RANGE, make_room, raycast
 
-RES = 0.05
-W, H = 80, 60          # 4,0 x 3,0 m
-MAX_RANGE = 5.0
 LASER = (0.0, 0.0, 0.0)
-
-
-def make_room():
-    g = np.zeros((H, W), dtype=np.int8)
-    g[0, :] = g[-1, :] = 100           # paredes de baixo e de cima
-    g[:, 0] = g[:, -1] = 100           # paredes da esquerda e da direita
-    g[34:46, 50:60] = 100              # caixa em x 2,5..3,0 / y 1,7..2,3
-    info = NS(resolution=RES, width=W, height=H,
-              origin=NS(position=NS(x=0.0, y=0.0, z=0.0)))
-    return OccupancyMap(info, g.ravel().tolist())
 
 
 @pytest.fixture(scope='module')
@@ -36,27 +21,6 @@ def omap():
 @pytest.fixture(scope='module')
 def model(omap):
     return LikelihoodFieldModel(omap, sigma=0.1, z_hit=0.9, z_rand=0.1, max_range=MAX_RANGE)
-
-
-def raycast(omap, pose, angles, laser=LASER, step=0.01):
-    """Distância medida por cada feixe a partir da pose (laser ideal)."""
-    x, y, th = pose
-    lx, ly, lth = laser
-    xl = x + lx * np.cos(th) - ly * np.sin(th)
-    yl = y + lx * np.sin(th) + ly * np.cos(th)
-    out = []
-    for a in angles:
-        r = 0.0
-        while r < MAX_RANGE:
-            px = xl + r * np.cos(th + lth + a)
-            py = yl + r * np.sin(th + lth + a)
-            i, j, valid = omap.world_to_grid(px, py)
-            if not valid or omap.grid[i, j] >= 50:
-                break
-            r += step
-        out.append(min(r, MAX_RANGE))
-    return np.array(out)
-
 
 ANGLES = np.linspace(-np.pi, np.pi, 30, endpoint=False)
 TRUE_POSE = (1.2, 1.0, 0.3)
