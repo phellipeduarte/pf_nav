@@ -24,5 +24,10 @@ init_pose: [0.0, 0.0, 0.0]      # x, y, theta (o robô nasce na origem)
 init_std: [0.2, 0.2, 0.1]       # sigma_x, sigma_y, sigma_theta
 
 # --- frames ---
-base_frame: base_link           # conferir na VM (tabela do Apêndice B)
+base_frame: base_link
 map_frame: map
+odom_frame: odom
+
+# --- TF map -> odom (o RViz desenha o robô e o laser na pose ESTIMADA) ---
+publish_tf: true                # o amcl.launch força false (lá quem publica é o AMCL)
+transform_tolerance: 0.1        # s: carimbo do TF adiantado, evita "extrapolation into the future"

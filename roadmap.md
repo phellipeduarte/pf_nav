@@ -160,7 +160,7 @@ Arquivo: `launch/mapping.launch` = inclui `sim.launch` + nó `slam_gmapping` + R
 3. Abra o RViz (Fixed Frame `map`, display Map em `/map`) e dirija devagar com o teleop até cobrir o ambiente inteiro.
 4. Salve: `rosrun map_server map_saver -f $(rospack find pf_nav)/maps/mundo`.
 5. Feche o gmapping. Daqui em diante o mapa vem do map\_server: `<node pkg="map_server" type="map_server" name="map_server" args="$(find pf_nav)/maps/mundo.yaml"/>`.
-6. Publique um TF estático `map → odom` identidade no launch (`static_transform_publisher 0 0 0 0 0 0 map odom 100`). Seu filtro não vai publicar TF; isso só serve para o RViz desenhar tudo junto.
+6. ~~Publique um TF estático `map → odom` identidade.~~ **Mudou (ver Apêndice A):** o próprio filtro publica `map → odom`, como o AMCL, para o RViz desenhar o robô na pose estimada.
 
 Por que o (0, 0, 0) importa: o gmapping põe a origem do mapa onde o robô começou. Spawn na origem do Gazebo = frame `map` igual ao frame do mundo, e aí ground truth, pose estimada e goal ficam todos comparáveis sem conversão.
 
@@ -231,7 +231,7 @@ Arquivo: `particle_filter.py` → `estimate` e `spread`; a publicação fica no 
 7. `cb_initialpose`: chama `init_gaussian` na pose clicada.
 8. Meça o tempo de `update` com `time.perf_counter()` e publique em log; isso alimenta o experimento 4.
 
-Arquivo de launch: `localization.launch` = `sim.launch` + `map_server` + TF estático `map → odom` + `particle_filter_node` (com `config/pf.yaml`) + RViz com `rviz/pf.rviz` (displays Map, LaserScan, PoseArray `/pf/particles`, Pose `/pf/pose`).
+Arquivo de launch: `localization.launch` = `sim.launch` + `map_server` + `particle_filter_node` (que publica o TF `map → odom`) (com `config/pf.yaml`) + RViz com `rviz/pf.rviz` (displays Map, LaserScan, PoseArray `/pf/particles`, Pose `/pf/pose`).
 
 Pronto quando: no RViz a nuvem de partículas encolhe com o movimento e acompanha o modelo do robô.
 
@@ -374,6 +374,12 @@ O desenvolvimento acontece no PC pessoal (Windows, venv Python 3.8 com as mesmas
 O roadmap manda o `cb_odom` chamar `predict` a cada mensagem. Mudamos: o `cb_odom` só guarda a odometria mais recente, e o `cb_scan`, quando o robô andou ≥ `update_min_d` ou girou ≥ `update_min_a` desde a última correção, chama `predict` **uma vez** com o movimento acumulado, e em seguida `update` e `resample_if_needed`.
 
 Motivo: o ruído do modelo de odometria é proporcional ao passo, e ruídos independentes somam pela raiz. Com `/odom` a ~50 Hz, 1 m andado em 125 passos de 8 mm espalharia a nuvem ~11× menos do que 1 passo de 1 m com os mesmos α. O filtro ficaria confiante demais, e o α ajustado dependeria da frequência do `/odom`. É assim que o AMCL do ROS faz. Efeito colateral aceito: entre correções (< 5 cm), a nuvem fica parada.
+
+### Mudança em relação à Fase 1, item 6: o filtro publica o TF map → odom
+
+Com o TF estático (identidade), o RViz desenhava o robô e o laser **na pose da odometria**. No primeiro teste na VM, a odometria derivou (principalmente depois de o robô bater na parede: as rodas patinam e o encoder conta movimento que não houve), e o robô e o laser no RViz se descolaram do mapa, **enquanto a seta do filtro continuava junto da pose real**. O filtro estava certo; a visualização é que enganava.
+
+Agora o nó publica `map → odom = estimativa ∘ odometria⁻¹` (`geometry.map_to_odom`). O RViz passa a desenhar o robô e o laser na pose estimada, e a leitura fica direta: **laser em cima das paredes do mapa = filtro certo**. No `amcl.launch`, o filtro não publica (`publish_tf: false`), porque lá quem publica é o AMCL.
 
 ### Observações para o ajuste (Fase 3)
 

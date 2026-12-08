@@ -10,7 +10,7 @@
   <arg name="sim" default="true"/>               <!-- false = dados vêm de um bag -->
   <arg name="gui" default="true"/>
   <arg name="rviz" default="true"/>
-  <arg name="static_map_odom" default="true"/>   <!-- false quando o AMCL publica map->odom -->
+  <arg name="pf_tf" default="true"/>             <!-- o filtro publica map->odom; false quando o AMCL publica -->
   <arg name="map_file" default="$(find pf_nav)/maps/mundo.yaml"/>
   <arg name="odom_topic" default="odom"/>
   <arg name="scan_topic" default="scan"/>
@@ -24,13 +24,11 @@
   <!-- o mapa salvo na Fase 1 -> tópico /map -->
   <node pkg="map_server" type="map_server" name="map_server" args="$(arg map_file)"/>
 
-  <!-- map -> odom identidade: só para o RViz desenhar tudo junto (o filtro não usa TF) -->
-  <node if="$(arg static_map_odom)" pkg="tf" type="static_transform_publisher"
-        name="map_to_odom" args="0 0 0 0 0 0 map odom 100"/>
-
-  <!-- o seu filtro; parâmetros privados vêm do pf.yaml -->
+  <!-- o seu filtro; parâmetros privados vêm do pf.yaml.
+       Ele publica o TF map->odom (como o AMCL): o RViz desenha o robô e o laser na pose ESTIMADA -->
   <node pkg="pf_nav" type="particle_filter_node.py" name="particle_filter" output="screen">
     <rosparam file="$(find pf_nav)/config/pf.yaml" command="load"/>
+    <param name="publish_tf" value="$(arg pf_tf)"/>
     <remap from="odom" to="$(arg odom_topic)"/>
     <remap from="scan" to="$(arg scan_topic)"/>
   </node>

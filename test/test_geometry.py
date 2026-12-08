@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from pf_nav.geometry import quat_from_yaw, wrap_angle, yaw_from_quat
+from pf_nav.geometry import map_to_odom, quat_from_yaw, wrap_angle, yaw_from_quat
 
 
 def as_msg(q):
@@ -106,3 +106,35 @@ def test_yaw_from_quat_com_pequena_inclinacao():
     cp, sp = np.cos(pitch / 2), np.sin(pitch / 2)
     q = SimpleNamespace(x=-sy * sp, y=cy * sp, z=sy * cp, w=cy * cp)
     assert np.isclose(yaw_from_quat(q), yaw)
+
+
+# --------------------------------------------------------- map_to_odom ---
+
+def compose(a, b):
+    """a ∘ b para poses 2D (x, y, theta)."""
+    xa, ya, ta = a
+    xb, yb, tb = b
+    return (xa + np.cos(ta) * xb - np.sin(ta) * yb,
+            ya + np.sin(ta) * xb + np.cos(ta) * yb,
+            np.arctan2(np.sin(ta + tb), np.cos(ta + tb)))
+
+
+def test_map_to_odom_odometria_perfeita_eh_identidade():
+    assert np.allclose(map_to_odom((1.0, 2.0, 0.5), (1.0, 2.0, 0.5)), (0.0, 0.0, 0.0))
+
+
+def test_map_to_odom_deriva_so_de_translacao():
+    # odometria acha que andou 1 m a mais em x
+    assert np.allclose(map_to_odom((2.0, 0.0, 0.0), (3.0, 0.0, 0.0)), (-1.0, 0.0, 0.0))
+
+
+@pytest.mark.parametrize('est, odom', [
+    ((2.0, 1.0, 0.3), (2.5, 0.4, -0.2)),
+    ((-1.0, 9.0, 3.1), (0.5, 8.0, -3.0)),      # cruzando ±pi
+    ((8.5, 0.5, -1.0), (7.0, 2.0, 1.2)),
+])
+def test_map_to_odom_composto_com_a_odometria_da_a_estimativa(est, odom):
+    T = map_to_odom(est, odom)
+    r = compose(T, odom)
+    assert np.allclose(r[:2], est[:2])
+    assert np.isclose(np.cos(r[2]), np.cos(est[2])) and np.isclose(np.sin(r[2]), np.sin(est[2]))

@@ -8,11 +8,11 @@ import numpy as np
 import rospy
 import tf2_ros
 from geometry_msgs.msg import (Pose, PoseArray, PoseStamped,
-                               PoseWithCovarianceStamped, Quaternion, Vector3)
+                               PoseWithCovarianceStamped, Quaternion, TransformStamped, Vector3)
 from nav_msgs.msg import OccupancyGrid, Odometry
 from sensor_msgs.msg import LaserScan
 
-from pf_nav.geometry import quat_from_yaw, wrap_angle, yaw_from_quat
+from pf_nav.geometry import map_to_odom, quat_from_yaw, wrap_angle, yaw_from_quat
 from pf_nav.map_utils import OccupancyMap
 from pf_nav.motion_model import odometry_delta
 from pf_nav.particle_filter import ParticleFilter
@@ -45,6 +45,11 @@ class ParticleFilterNode:
         # frames
         self.base_frame = rospy.get_param('~base_frame', 'base_link')
         self.map_frame = rospy.get_param('~map_frame', 'map')
+        self.odom_frame = rospy.get_param('~odom_frame', 'odom')
+
+        # TF map -> odom (para o RViz desenhar o robô na pose ESTIMADA, como o AMCL faz)
+        self.publish_tf = rospy.get_param('~publish_tf', True)
+        self.transform_tolerance = rospy.get_param('~transform_tolerance', 0.1)   # s
 
         # --- 2. esperar o mapa ---
         rospy.loginfo('pf: esperando o mapa...')
@@ -90,6 +95,7 @@ class ParticleFilterNode:
         self.pub_pose = rospy.Publisher('pf/pose', PoseStamped, queue_size=1)
         self.pub_particles = rospy.Publisher('pf/particles', PoseArray, queue_size=1)
         self.pub_spread = rospy.Publisher('pf/spread', Vector3, queue_size=1)
+        self.tf_broadcaster = tf2_ros.TransformBroadcaster() if self.publish_tf else None
 
         # --- 8. subscribers (sempre por último) ---
         self.sub_odom = rospy.Subscriber('odom', Odometry, self.cb_odom, queue_size=50)
@@ -154,9 +160,32 @@ class ParticleFilterNode:
             x, y, th = self.pf.estimate()
             sx, sy, sth = self.pf.spread()
             P = self.pf.P.copy()
+            odom_ref = self.odom_at_update   # a estimativa vale para esta odometria
         self.publish_pose(x, y, th, stamp)
         self.publish_spread(sx, sy, sth)
         self.publish_particles(P, stamp)
+        self.publish_map_to_odom((x, y, th), odom_ref, stamp)
+
+    def publish_map_to_odom(self, est, odom_ref, stamp):
+        """TF map -> odom = estimativa ∘ odometria⁻¹ (o que o AMCL publica).
+
+        Com ele, o RViz desenha o robô e o laser na pose ESTIMADA pelo filtro:
+        laser em cima das paredes do mapa = filtro certo.
+        """
+        if self.tf_broadcaster is None or odom_ref is None:
+            return
+        tx, ty, tth = map_to_odom(est, odom_ref)
+        t = TransformStamped()
+        # carimbo um pouco no futuro: o TF continua válido até a próxima correção
+        # (sem isso o RViz reclama de "extrapolation into the future")
+        t.header.stamp = stamp + rospy.Duration(self.transform_tolerance)
+        t.header.frame_id = self.map_frame
+        t.child_frame_id = self.odom_frame
+        t.transform.translation.x = tx
+        t.transform.translation.y = ty
+        t.transform.translation.z = 0.0
+        t.transform.rotation = Quaternion(*quat_from_yaw(tth))
+        self.tf_broadcaster.sendTransform(t)
 
     def publish_pose(self, x, y, th, stamp):
         msg = PoseStamped()

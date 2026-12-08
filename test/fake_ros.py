@@ -53,6 +53,11 @@ class Time:
     def __sub__(self, other):
         return Duration(self.to_sec() - other.to_sec())
 
+    def __add__(self, other):
+        if not isinstance(other, Duration):
+            raise TypeError('Time + %s não existe no rospy (só Time + Duration)' % type(other).__name__)
+        return Time(self.to_sec() + other.to_sec())
+
     def __repr__(self):
         return 'Time(%r)' % self.to_sec()
 
@@ -175,6 +180,16 @@ class Buffer:
         return tf
 
 
+class TransformBroadcaster:
+    def __init__(self):
+        _state['tf_sent'] = []
+
+    def sendTransform(self, t):
+        if not isinstance(t, TransformStamped):
+            raise TypeError('sendTransform espera TransformStamped')
+        _state['tf_sent'].append(t)
+
+
 class TransformListener:
     def __init__(self, buffer):
         if not isinstance(buffer, Buffer):
@@ -189,7 +204,7 @@ def install(params=None, messages=None, tf=None):
     _state.clear()
     _state.update(params=dict(params or {}), messages=dict(messages or {}), tf=dict(tf or {}),
                   publishers={}, subscribers={}, log=[], warnings=[], now=0.0,
-                  shutdown_hooks=[])
+                  shutdown_hooks=[], tf_sent=[])
 
     rospy = types.ModuleType('rospy')
     rospy.init_node = lambda *a, **k: None
@@ -206,6 +221,7 @@ def install(params=None, messages=None, tf=None):
 
     tf2 = types.ModuleType('tf2_ros')
     tf2.Buffer, tf2.TransformListener, tf2.LookupException = Buffer, TransformListener, LookupException
+    tf2.TransformBroadcaster = TransformBroadcaster
 
     def msg_module(name, **classes):
         m = types.ModuleType(name)

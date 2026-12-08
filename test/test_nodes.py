@@ -250,6 +250,36 @@ def test_pf_no_completo_acompanha_o_robo(ros, seed):
     assert max(erros[-10:]) < max(deriva, 0.1)      # melhor que a odometria pura
 
 
+def test_pf_publica_tf_map_odom_que_leva_a_odometria_a_estimativa(ros):
+    node, state = make_pf_node(ros, {'n_particles': 200})
+    subs = state['subscribers']
+    # odometria derivou: acha que está 0,3 m à frente e girado 0,1 rad
+    subs['odom'].callback(odom_msg(1.3, 1.0, 0.1))
+    subs['scan'].callback(real_scan((1.0, 1.0, 0.0), stamp=5.0))
+    subs['odom'].callback(odom_msg(1.4, 1.0, 0.1))
+    subs['scan'].callback(real_scan((1.1, 1.0, 0.0), stamp=5.2))
+    t = state['tf_sent'][-1]
+    assert (t.header.frame_id, t.child_frame_id) == ('map', 'odom')
+    assert t.header.stamp.to_sec() == pytest.approx(5.3)          # scan + tolerância
+    tx, ty, tth = (t.transform.translation.x, t.transform.translation.y,
+                   2 * np.arctan2(t.transform.rotation.z, t.transform.rotation.w))
+    ox, oy, oth = node.odom_at_update
+    # T ∘ odom = estimativa
+    ex = tx + np.cos(tth) * ox - np.sin(tth) * oy
+    ey = ty + np.sin(tth) * ox + np.cos(tth) * oy
+    assert np.allclose((ex, ey), node.pf.estimate()[:2])
+
+
+def test_pf_sem_tf_quando_desligado(ros):
+    # no amcl.launch quem publica map->odom é o AMCL
+    node, state = make_pf_node(ros, {'publish_tf': False})
+    subs = state['subscribers']
+    subs['odom'].callback(odom_msg(0.0, 0.0, 0.0))
+    subs['scan'].callback(real_scan((1.0, 1.0, 0.0)))
+    subs['scan'].callback(real_scan((1.0, 1.0, 0.0)))
+    assert state['tf_sent'] == [] and state['publishers']['pf/pose'].sent
+
+
 def test_pf_main_cria_o_no(ros, monkeypatch):
     make_pf_node(ros)  # instala o ROS falso com mensagens
     mod = load_script('particle_filter_node')

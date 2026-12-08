@@ -4,7 +4,7 @@
          roslaunch pf_nav amcl.launch csv_path:=$(rospack find pf_nav)/results/exp1_seed0.csv
          rosbag play volta1.bag com a opcao clock (Apendice B)                     (outro terminal)
 
-       Aqui NÃO há TF estático map->odom: quem publica map->odom é o AMCL.
+       Aqui quem publica o TF map->odom é o AMCL (o seu filtro fica com publish_tf = false).
        O evaluator grava as duas estimativas (fonte = pf e amcl) no mesmo CSV. -->
 
   <arg name="sim" default="false"/>              <!-- padrão: bag -->
@@ -16,12 +16,12 @@
   <arg name="robot_name" default="p3dx"/>
   <arg name="csv_path" default=""/>              <!-- vazio = ~/pf_nav_results/run_<data>.csv -->
 
-  <!-- mapa + seu filtro (sem o TF estático) -->
+  <!-- mapa + seu filtro (sem publicar TF) -->
   <include file="$(find pf_nav)/launch/localization.launch">
     <arg name="sim" value="$(arg sim)"/>
     <arg name="gui" value="$(arg gui)"/>
     <arg name="rviz" value="$(arg rviz)"/>
-    <arg name="static_map_odom" value="false"/>
+    <arg name="pf_tf" value="false"/>            <!-- quem publica map->odom aqui é o AMCL -->
     <arg name="odom_topic" value="$(arg odom_topic)"/>
     <arg name="scan_topic" value="$(arg scan_topic)"/>
   </include>
