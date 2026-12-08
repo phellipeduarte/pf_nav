@@ -89,8 +89,10 @@ catkin_ws/src/pf_nav/
 | `particle_filter.py` | `.init_gaussian(pose, std)`, `.init_uniform(omap)` | inicializa |
 | `particle_filter.py` | `.predict(delta)`, `.update(ranges, angles)`, `.resample_if_needed()` | um ciclo do filtro |
 | `particle_filter.py` | `.estimate()`, `.spread()` | (x̂, ŷ, θ̂) e (σx, σy) |
-| `controller.py` | `GoToPointController(k_rho, k_alpha, v_max, w_max, tol)` | configura |
-| `controller.py` | `.compute(pose, goal)` | pose + goal → (v, ω, chegou) |
+| `controller.py` | `GoToPointController(k_rho, k_alpha, v_max, w_max, tol)` | configura o controlador de goal |
+| `controller.py` | `PathFollowingController(v, w_max, lookahead, tol)` | configura Pure Pursuit para uma rota |
+| `controller.py` | `GoToPointController.compute(pose, goal)` | pose + goal → (v, ω, chegou) |
+| `controller.py` | `PathFollowingController.compute(pose, path)` | pose + rota → (v, ω, chegou) |
 
 ### Esqueleto de um nó (mesmo padrão nos três)
 
@@ -249,9 +251,9 @@ O avaliador também republica a pose real como `/ground_truth/pose` (PoseStamped
 
 Pronto quando: o erro de posição fica abaixo de \~0,1–0,15 m na maior parte da volta (é um alvo razoável; ajuste para o que seu mapa permitir).
 
-## Fase 4 — Go-to-point com a pose do filtro
+## Fase 4 — Go-to-point e seguimento de caminho com a pose do filtro
 
-Meta: `src/pf_nav/controller.py` (classe `GoToPointController`, matemática pura) e `scripts/go_to_point_node.py`, que lê a pose estimada e um goal e publica `/cmd_vel`.
+Meta: `src/pf_nav/controller.py` (classes `GoToPointController` e `PathFollowingController`, matemática pura) e `scripts/go_to_point_node.py`, que lê a pose estimada e publica `/cmd_vel`.
 
 **Passo 4.1 — A lei de controle (`controller.py`)**
 
@@ -267,7 +269,7 @@ v = \operatorname{sat}\big(k_\rho\, \rho \cos\alpha,\; 0,\; v_{max}\big), \qquad
 
 1. `compute(pose, goal)` devolve (v, ω, chegou). Se ρ < `tol`, devolve (0, 0, True).
 2. O `cos α` reduz a velocidade quando o robô não está apontado para o goal. Limitar v em ≥ 0 faz o robô girar no lugar quando o goal está atrás (|α| > π/2), em vez de dar ré.
-3. Valores iniciais em `config/controller.yaml`: kρ = 0,5, kα = 1,5, v\_max = 0,4 m/s, ω\_max = 1,0 rad/s, tol = 0,10 m. São pontos de partida; ajuste no passo 4.4.
+3. Valores atuais em `config/controller.yaml`: kρ = 0,5, kα = 1,5, v\_max = 0,15 m/s, ω\_max = 1,0 rad/s, tol = 0,10 m e lookahead = 0,35 m. Ajuste velocidade e lookahead com cuidado perto de paredes.
 4. Opcional, se o professor pedir orientação final: acrescente β = −θ̂ − α + θ\_g e use ω = kα·α + kβ·β (lei de Siegwart, *Introduction to Autonomous Mobile Robots*, cap. 3). Estabilidade exige kρ > 0, kβ < 0 e kα − kρ > 0.
 5. `test_controller.py`: goal à frente → v > 0 e ω ≈ 0; goal à esquerda → ω > 0; goal atrás → v = 0; na tolerância → chegou = True.
 
@@ -294,9 +296,43 @@ No `particle_filter_node`, publique `ParticleFilter.spread()` em `/pf/spread` (g
 3. `full.launch` = `localization.launch` + `go_to_point_node` (com `config/controller.yaml`) + `evaluator_node`.
 4. Mande o goal: `rostopic pub -1 /goal geometry_msgs/PoseStamped '{header: {frame_id: map}, pose: {position: {x: 2.0, y: 1.0}, orientation: {w: 1.0}}}'`, ou pela ferramenta "2D Nav Goal" do RViz com o tópico dela mudado para `/goal`.
 
-Extensão opcional: uma lista de goals em sequência no YAML (o nó passa ao próximo quando chega). É o passo natural antes de algo como Pure Pursuit.
+**Passo 4.5 — Driving Along a Path (Pure Pursuit)**
 
-Pronto quando: o robô chega a goals em pontos diferentes do mapa usando só `/pf/pose`, e nenhum nó além do avaliador lê `/gazebo/model_states`.
+Use este modo para acompanhar continuamente uma rota de waypoints. Diferentemente do modo `/goal`, o Pure Pursuit segue a lista `route` do YAML e não para em cada waypoint.
+
+1. Edite `config/controller.yaml` e defina `route` como uma lista não vazia de coordenadas `[x, y]` no frame `map`. Para a rota G4, começando no spawn `(0, 0)`, use:
+
+   ```yaml
+   lookahead: 0.35
+   route: [[0.0, 0.0], [3.3, 4.5], [3.3, 5.6], [3.3, 8.8]]
+   ```
+
+   Os waypoints devem formar um caminho livre de obstáculos. Pure Pursuit é um controlador de seguimento, não um planejador nem um detector de colisão. `lookahead` maior suaviza a trajetória, mas pode cortar cantos; menor acompanha curvas mais de perto.
+
+2. Salve o YAML e inicie ou reinicie o projeto no WSL:
+
+   ```bash
+   source /opt/ros/noetic/setup.bash
+   cd ~/pf_ws
+   source devel/setup.bash
+   roslaunch pf_nav full.launch
+   ```
+
+   O launch carrega `config/controller.yaml` ao iniciar o nó. Alterar a rota com o nó rodando não atualiza a rota já carregada; reinicie o launch após editar o arquivo.
+
+3. **Não publique um goal em `/goal` enquanto estiver testando Pure Pursuit.** O callback de `/goal` substitui a rota ativa e muda o controlador para go-to-point, que tenta chegar ao ponto em linha reta.
+
+4. Em outro terminal, confira os comandos e o progresso:
+
+   ```bash
+   source /opt/ros/noetic/setup.bash
+   source ~/pf_ws/devel/setup.bash
+   rostopic echo /cmd_vel
+   ```
+
+   O nó publica `goal_reached: true` ao atingir o waypoint final. Os tópicos `/pf/pose`, `/pf/particles` e `/pf/spread` ajudam a acompanhar a localização.
+
+Pronto quando: o robô acompanha uma rota Pure Pursuit usando só `/pf/pose`, chega ao ponto final e nenhum nó além do avaliador lê `/gazebo/model_states`.
 
 ## Fase 5 — Experimentos e métricas
 
@@ -477,7 +513,7 @@ Marque cada item conforme for fazendo e anote os valores descobertos na tabela d
 | 3: gravar a volta | com a Fase 0 rodando: `rosbag record /odom /scan /tf /tf_static /gazebo/model_states -O volta1.bag` (sem ré, ver Apêndice A) |
 | 3: filtro sobre o bag | `roslaunch pf_nav localization.launch sim:=false` e depois `rosbag play --clock volta1.bag` |
 | 3: filtro × AMCL (exp. 1) | `roslaunch pf_nav amcl.launch csv_path:=$(rospack find pf_nav)/results/exp1_s0.csv` e depois `rosbag play --clock volta1.bag`. Repita trocando `seed` no `pf.yaml` |
-| 4 | `roslaunch pf_nav full.launch` e mandar o goal (comando no topo do `full.launch`) ou usar `route` no `controller.yaml` |
+| 4 | `roslaunch pf_nav full.launch` e mandar o goal (comando no topo do `full.launch`) ou configurar `route` no `controller.yaml` para acompanhar uma rota com Pure Pursuit |
 | 4: linha de base (exp. 2) | `roslaunch pf_nav full.launch pose_topic:=ground_truth/pose wait_spread:=false` |
 | 5: análise (roda no PC ou na VM, sem ROS) | `python3 scripts/analyze_results.py results/exp1_*.csv --map maps/mundo.yaml --out results/figuras` (no exp. 2, acrescente `--goal X Y`). Nomeie as repetições com `_s<seed>` no fim (ex.: `exp4_N100_s0.csv`) para o script agrupar e calcular média ± desvio |
 

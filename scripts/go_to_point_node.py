@@ -4,7 +4,7 @@ import rospy
 from geometry_msgs.msg import PoseStamped, Twist, Vector3
 from std_msgs.msg import Bool
 
-from pf_nav.controller import GoToPointController
+from pf_nav.controller import GoToPointController, PathFollowingController
 from pf_nav.geometry import yaw_from_quat
 
 
@@ -17,6 +17,7 @@ class GoToPointNode:
         self.v_max = rospy.get_param('~v_max', 0.4)
         self.w_max = rospy.get_param('~w_max', 1.0)
         self.tol = rospy.get_param('~tol', 0.10)
+        self.lookahead = rospy.get_param('~lookahead', 0.60)
 
         # laço
         self.rate = rospy.get_param('~rate', 10.0)
@@ -34,12 +35,15 @@ class GoToPointNode:
 
         # --- 2. o controlador (pf_nav) ---
         self.ctrl = GoToPointController(self.k_rho, self.k_alpha, self.v_max, self.w_max, self.tol)
+        self.path_ctrl = PathFollowingController(
+            self.v_max, self.w_max, self.lookahead, self.tol)
 
         # --- 3. estado do nó (os callbacks guardam, o run() lê) ---
         self.pose = None                # última pose recebida (x, y, theta)
         self.pose_time = None           # quando ela chegou (rospy.Time)
         self.spread = None              # último (sigma_x, sigma_y) do filtro
-        self.goals = [list(p) for p in self.route]   # fila de pontos a visitar (cópia da rota)
+        self.goals = [list(p) for p in self.route]   # indica se ainda há uma rota ativa
+        self.route_mode = bool(self.goals)
         self.state = 'AGUARDANDO'       # 'AGUARDANDO', 'INDO' ou 'CHEGOU'
 
         # --- 4. publishers ---
@@ -69,6 +73,7 @@ class GoToPointNode:
         x = msg.pose.position.x
         y = msg.pose.position.y
         self.goals = [[x, y]]
+        self.route_mode = False
         self.state = 'AGUARDANDO'
         rospy.loginfo('ctrl: novo goal (%.2f, %.2f)', x, y)
 
@@ -103,17 +108,19 @@ class GoToPointNode:
                 return
             
         if self.state == 'INDO':
-            v, w, chegou = self.ctrl.compute(self.pose, self.goals[0])
+            if self.route_mode:
+                v, w, chegou = self.path_ctrl.compute(self.pose, self.route)
+            else:
+                v, w, chegou = self.ctrl.compute(self.pose, self.goals[0])
 
             if chegou:
-                self.goals.pop(0)
-                
-                if self.goals:
-                    rospy.loginfo('ctrl: indo para (%.2f, %.2f), v=%.2f m/s, w=%.2f rad/s', self.goals[0][0], self.goals[0][1], v, w)
+                if self.route_mode:
+                    self.goals = []
                 else:
-                    rospy.loginfo('ctrl: chegou ao goal, v=%.2f m/s, w=%.2f rad/s', v, w)
-                    self.set_state('CHEGOU')
-                    self.pub_reached.publish(Bool(data=True))
+                    self.goals.pop(0)
+                rospy.loginfo('ctrl: chegou ao goal, v=%.2f m/s, w=%.2f rad/s', v, w)
+                self.set_state('CHEGOU')
+                self.pub_reached.publish(Bool(data=True))
 
             else:
                 cmd = Twist()

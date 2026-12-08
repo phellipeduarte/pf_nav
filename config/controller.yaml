@@ -1,12 +1,14 @@
 # Parâmetros do go_to_point_node.
 # Carregado pelo launch DENTRO da tag <node>: rospy.get_param('~k_rho') etc.
 
-# --- lei de controle (GoToPointController) ---
+# --- controladores ---
+# GoToPointController (goal enviado em /goal)
 k_rho: 0.5          # 1/s     velocidade por metro de distância
 k_alpha: 1.5        # 1/s     giro por radiano de erro de direção
-v_max: 0.4          # m/s
+v_max: 0.15         # m/s
 w_max: 1.0          # rad/s
 tol: 0.10           # m       distância para considerar que chegou
+lookahead: 0.35     # m       distância à frente no Pure Pursuit para a rota
 
 # --- laço ---
 rate: 10.0          # Hz
@@ -21,8 +23,9 @@ max_spread: 0.15        # m   sigma_x e sigma_y abaixo disso = confiável
                         # (com pose_topic = ground_truth/pose, usar wait_spread: false)
 
 # --- rota (opcional) ---
-# Lista de pontos [x, y] percorridos em ordem logo ao iniciar. Vazia = espera /goal.
-# O go-to-point anda em linha reta: G2 e G4 precisam de waypoints (roadmap, Apêndice A).
-route: []
-# route: [[4.3, 1.6], [5.7, 1.6], [8.5, 0.5]]     # G2 (atravessa a porta)
-# route: [[3.3, 4.5], [3.3, 5.6], [3.3, 8.8]]     # G4 (sala norte)
+# Lista de waypoints [x, y] percorridos em ordem logo ao iniciar. Vazia = espera /goal.
+# A rota é seguida continuamente com Pure Pursuit; lookahead maior suaviza curvas,
+# mas pode cortar cantos. G2 e G4 precisam dos waypoints abaixo (roadmap, Apêndice A).
+#route: []
+#route: [[4.3, 1.6], [5.7, 1.6], [8.5, 0.5]]     # G2 (atravessa a porta)
+route: [[0.0, 0.0], [3.3, 4.5], [3.3, 5.6], [3.3, 8.8]]     # G4 (sala norte)

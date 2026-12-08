@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from pf_nav.controller import GoToPointController
+from pf_nav.controller import GoToPointController, PathFollowingController
 
 K_RHO, K_ALPHA, V_MAX, W_MAX, TOL = 0.5, 1.5, 0.4, 1.0, 0.10
 
@@ -147,3 +147,44 @@ def test_depois_de_chegar_fica_parado(ctrl):
     ok, _, path = simulate(ctrl, (0.0, 0.0, 0.0), (1.0, 0.5))
     v, w, chegou = ctrl.compute((*path[-1], 0.0), (1.0, 0.5))
     assert ok and chegou and (v, w) == (0.0, 0.0)
+
+
+# ----------------------------------------------------------- pure pursuit ---
+
+@pytest.fixture
+def path_ctrl():
+    return PathFollowingController(v=0.4, w_max=1.0, lookahead=1.0, tol=0.1)
+
+
+def test_path_controller_tracks_interpolated_lookahead(path_ctrl):
+    v, w, reached = path_ctrl.compute((0.0, 0.0, 0.0),
+                                      [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)])
+    assert (v, w, reached) == pytest.approx((0.4, 0.0, False))
+
+    v, w, reached = path_ctrl.compute((1.5, 0.0, 0.0),
+                                      [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)])
+    assert v == pytest.approx(0.4) and w > 0.0 and reached is False
+
+
+def test_path_controller_wraps_heading_error(path_ctrl):
+    _, w, reached = path_ctrl.compute(
+        (0.0, 0.0, np.pi - 0.1), [(0.0, 0.0), (-2.0, -0.2)])
+    assert w > 0.0 and reached is False
+
+
+def test_path_controller_gira_quando_alvo_esta_diretamente_atras(path_ctrl):
+    v, w, reached = path_ctrl.compute(
+        (0.0, 0.0, 0.0), [(0.0, 0.0), (-2.0, 0.0)])
+    assert v == 0.0 and w == pytest.approx(1.0) and reached is False
+
+
+def test_path_controller_stops_only_at_final_waypoint(path_ctrl):
+    path = [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)]
+    assert path_ctrl.compute((2.0, 0.0, np.pi / 2), path)[2] is False
+    assert path_ctrl.compute((2.05, 2.0, 0.0), path) == (0.0, 0.0, True)
+
+
+@pytest.mark.parametrize('path', [[], [(0.0,)], [(np.nan, 1.0)]])
+def test_path_controller_rejeita_caminho_invalido(path_ctrl, path):
+    with pytest.raises(ValueError):
+        path_ctrl.compute((0.0, 0.0, 0.0), path)
