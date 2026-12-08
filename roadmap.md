@@ -182,7 +182,7 @@ Arquivo: `map_utils.py` → classe `OccupancyMap`. O campo de distâncias é cal
 
 Arquivo: `particle_filter.py` → `init_gaussian` e `init_uniform` (esta usa `OccupancyMap.sample_free`).
 
-1. Comece com N = 500 partículas numa gaussiana em torno da pose inicial conhecida (σ ≈ 0,2 m e 0,1 rad). Pesos = 1/N.
+1. Comece com N = 500 partículas numa gaussiana em torno da pose inicial conhecida (σ ≈ 0,1 m e 0,05 rad; **precisa ser menor que o `max_spread` do controlador**, ver Apêndice A). Pesos = 1/N.
 2. Assine `/initialpose` (botão "2D Pose Estimate" do RViz) para reinicializar onde você clicar.
 3. Depois que tudo funcionar: modo global, com partículas uniformes só nas células livres (valor 0). Isso vira experimento.
 
@@ -380,6 +380,10 @@ Motivo: o ruído do modelo de odometria é proporcional ao passo, e ruídos inde
 Com o TF estático (identidade), o RViz desenhava o robô e o laser **na pose da odometria**. No primeiro teste na VM, a odometria derivou (principalmente depois de o robô bater na parede: as rodas patinam e o encoder conta movimento que não houve), e o robô e o laser no RViz se descolaram do mapa, **enquanto a seta do filtro continuava junto da pose real**. O filtro estava certo; a visualização é que enganava.
 
 Agora o nó publica `map → odom = estimativa ∘ odometria⁻¹` (`geometry.map_to_odom`). O RViz passa a desenhar o robô e o laser na pose estimada, e a leitura fica direta: **laser em cima das paredes do mapa = filtro certo**. No `amcl.launch`, o filtro não publica (`publish_tf: false`), porque lá quem publica é o AMCL.
+
+### Nuvem inicial menor que o limite do controlador
+
+No primeiro teste do go-to-point na VM, apareceu um travamento: o controlador só sai de AGUARDANDO quando o espalhamento do filtro fica abaixo de `max_spread` (0,15 m), a nuvem nascia com 0,20 m (`init_std`), e o filtro só encolhe a nuvem com o robô andando. Um esperava o outro. Corrigido baixando o `init_std` para `[0.1, 0.1, 0.05]` (o robô sempre nasce exatamente na origem) e a incerteza inicial do AMCL para o mesmo valor, para a comparação do exp. 1 continuar justa. O `max_spread` continua como freio de segurança. Um teste (`test_urdf.py`) impede que o problema volte.
 
 ### Observações para o ajuste (Fase 3)
 

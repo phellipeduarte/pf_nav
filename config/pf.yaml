@@ -21,7 +21,9 @@ update_min_a: 0.1               # rad girados desde a última correção
 
 # --- inicialização ---
 init_pose: [0.0, 0.0, 0.0]      # x, y, theta (o robô nasce na origem)
-init_std: [0.2, 0.2, 0.1]       # sigma_x, sigma_y, sigma_theta
+init_std: [0.1, 0.1, 0.05]      # sigma_x, sigma_y, sigma_theta
+                                # < max_spread do controller.yaml (0,15): senão o controlador espera
+                                # o filtro convergir, e o filtro só converge com o robô andando
 
 # --- frames ---
 base_frame: base_link

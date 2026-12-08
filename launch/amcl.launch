@@ -36,9 +36,9 @@
     <param name="initial_pose_x" value="0.0"/>
     <param name="initial_pose_y" value="0.0"/>
     <param name="initial_pose_a" value="0.0"/>
-    <param name="initial_cov_xx" value="0.04"/>   <!-- 0,2 m de desvio, como o init_std -->
-    <param name="initial_cov_yy" value="0.04"/>
-    <param name="initial_cov_aa" value="0.01"/>   <!-- 0,1 rad -->
+    <param name="initial_cov_xx" value="0.01"/>     <!-- 0,1 m de desvio, como o init_std do pf.yaml -->
+    <param name="initial_cov_yy" value="0.01"/>
+    <param name="initial_cov_aa" value="0.0025"/>   <!-- 0,05 rad -->
   </node>
 
   <node pkg="pf_nav" type="evaluator_node.py" name="evaluator" output="screen">

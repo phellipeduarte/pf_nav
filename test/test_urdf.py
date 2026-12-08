@@ -108,3 +108,36 @@ def test_sim_launch_usa_este_urdf_e_o_nome_do_evaluator():
 @pytest.mark.parametrize('nome', ['sim', 'mapping', 'localization', 'amcl', 'full'])
 def test_launches_sao_xml_valido(nome):
     ET.parse(os.path.join(ROOT, 'launch', nome + '.launch'))
+
+
+# ------------------------------------- filtro x controlador: não travar ---
+
+def _yaml_list(texto, chave):
+    import re
+    m = re.search(r'^%s:\s*\[([^\]]*)\]' % chave, texto, re.M)
+    return [float(v) for v in m.group(1).split(',')]
+
+
+def _yaml_float(texto, chave):
+    import re
+    return float(re.search(r'^%s:\s*([-\d.]+)' % chave, texto, re.M).group(1))
+
+
+def test_nuvem_inicial_menor_que_o_limite_do_controlador():
+    # O controlador só anda com spread < max_spread, e o filtro só encolhe a
+    # nuvem com o robô andando: se a nuvem NASCER maior, os dois travam.
+    pf = read('config', 'pf.yaml')
+    ctrl = read('config', 'controller.yaml')
+    sx, sy, _ = _yaml_list(pf, 'init_std')
+    max_spread = _yaml_float(ctrl, 'max_spread')
+    assert max(sx, sy) * 1.2 < max_spread    # 20% de folga: a amostra varia um pouco
+
+
+def test_amcl_comeca_com_a_mesma_incerteza_do_filtro():
+    import re
+    sx, sy, sth = _yaml_list(read('config', 'pf.yaml'), 'init_std')
+    amcl = read('launch', 'amcl.launch')
+    cov = {k: float(re.search(r'name="initial_cov_%s" value="([\d.]+)"' % k, amcl).group(1))
+           for k in ('xx', 'yy', 'aa')}
+    assert cov['xx'] == pytest.approx(sx ** 2) and cov['yy'] == pytest.approx(sy ** 2)
+    assert cov['aa'] == pytest.approx(sth ** 2)

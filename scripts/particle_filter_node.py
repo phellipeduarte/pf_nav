@@ -40,7 +40,7 @@ class ParticleFilterNode:
 
         # inicialização
         self.init_pose = rospy.get_param('~init_pose', [0.0, 0.0, 0.0])
-        self.init_std = rospy.get_param('~init_std', [0.2, 0.2, 0.1])
+        self.init_std = rospy.get_param('~init_std', [0.1, 0.1, 0.05])
 
         # frames
         self.base_frame = rospy.get_param('~base_frame', 'base_link')
