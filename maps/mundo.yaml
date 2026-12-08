@@ -1,4 +1,4 @@
-image: /home/phellipe/pf_ws/src/pf_nav/maps/mundo.pgm
+image: mundo.pgm
 resolution: 0.050000
 origin: [-3.000000, -3.000000, 0.000000]
 negate: 0

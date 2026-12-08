@@ -147,6 +147,9 @@ def read_map(yaml_path):
     origin = [float(v) for v in re.search(r'^origin:\s*\[([^\]]*)\]', text, re.M).group(1).split(',')]
     if not os.path.isabs(image):
         image = os.path.join(os.path.dirname(yaml_path), image)
+    if not os.path.isfile(image):
+        # caminho absoluto de outra máquina (ex.: /home/... vindo da VM): usa o .pgm ao lado do .yaml
+        image = os.path.join(os.path.dirname(yaml_path), os.path.basename(image))
     img = read_pgm(image)
     h, w = img.shape
     extent = [origin[0], origin[0] + w * res, origin[1], origin[1] + h * res]

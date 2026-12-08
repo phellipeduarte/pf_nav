@@ -131,6 +131,32 @@ def test_read_map_extent(tmp_path):
     assert extent == pytest.approx([-3.0, 1.0, -3.0, 0.0])
 
 
+def test_read_map_caminho_absoluto_de_outra_maquina(tmp_path):
+    write_pgm(str(tmp_path / 'mundo.pgm'), np.full((10, 20), 254, dtype=np.uint8))
+    (tmp_path / 'mundo.yaml').write_text(
+        'image: /home/outra_pessoa/pf_ws/src/pf_nav/maps/mundo.pgm\nresolution: 0.05\norigin: [0.0, 0.0, 0.0]\n')
+    img, _ = ar.read_map(str(tmp_path / 'mundo.yaml'))
+    assert img.shape == (10, 20)
+
+
+def test_mapa_do_repositorio(tmp_path):
+    # o mapa real feito na VM: caminho relativo, 0,05 m, origem (-3, -3)
+    yaml = os.path.join(os.path.dirname(__file__), '..', 'maps', 'mundo.yaml')
+    if not os.path.isfile(yaml):
+        pytest.skip('mapa ainda não gerado')
+    with open(yaml) as f:
+        texto = f.read()
+    assert re_search(r'^image:\s*mundo\.pgm\s*$', texto)
+    img, extent = ar.read_map(yaml)
+    assert extent[0] == pytest.approx(-3.0) and extent[2] == pytest.approx(-3.0)
+    assert img.shape[0] * 0.05 == pytest.approx(extent[3] - extent[2])
+
+
+def re_search(pattern, text):
+    import re
+    return re.search(pattern, text, re.M)
+
+
 # ---------------------------------------------------------- ponta a ponta ---
 
 def test_main_gera_tudo(tmp_path, capsys):
